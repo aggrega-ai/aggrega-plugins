@@ -331,6 +331,10 @@ fn carries_routing_table(text: &str) -> bool {
 
 /// Escapes an RFC 6901 pointer token: `~` first, then `/`, so an escape written
 /// for one is never re-read as the other.
+///
+/// The kit and ABI crates this guest depends on carry no pointer helper, so it keeps
+/// its own copy; `testdata/pointer_escape.json`, a copy of the shared vector, pins
+/// its result.
 fn escape_pointer_token(token: &str) -> String {
     token.replace('~', "~0").replace('/', "~1")
 }
@@ -1102,5 +1106,48 @@ mod tests {
             );
         }
         assert!(got.ends_with('\n'), "the body's trailing newline is dropped");
+    }
+}
+
+/// Holds the pointer token escape to the shared vector. The vector file is this
+/// repository's copy of aggrega-abi's `testdata/pointer_escape.json`, a deliberate
+/// copy because this repository's CI checks out no aggrega-abi; the parity test
+/// below is the cross-check that the copy still equals the canonical file.
+#[cfg(test)]
+mod pointer_escape_vector {
+    use super::escape_pointer_token;
+
+    const VECTOR: &str = include_str!("../testdata/pointer_escape.json");
+
+    #[test]
+    fn escape_pointer_token_matches_the_shared_vector() {
+        let doc: serde_json::Value = serde_json::from_str(VECTOR).expect("the vector parses");
+        let cases = doc["cases"].as_array().expect("the vector holds cases");
+        assert!(!cases.is_empty(), "the vector holds no case");
+        for c in cases {
+            let token = c["token"].as_str().expect("token is a string");
+            let escaped = c["escaped"].as_str().expect("escaped is a string");
+            assert_eq!(escape_pointer_token(token), escaped, "case {}", c["name"]);
+        }
+    }
+
+    /// Skips, naming the canonical path, when aggrega-abi is not checked out
+    /// beside this repository.
+    #[test]
+    fn the_copy_equals_the_canonical_vector() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../aggrega-abi/testdata/pointer_escape.json");
+        match std::fs::read_to_string(&path) {
+            Ok(canonical) => assert_eq!(
+                VECTOR, canonical,
+                "testdata/pointer_escape.json differs from the canonical vector; copy {} over it",
+                path.display()
+            ),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => eprintln!(
+                "skipped: aggrega-abi is not checked out beside this repository; the canonical vector is {}",
+                path.display()
+            ),
+            Err(e) => panic!("aggrega-abi is checked out but its vector cannot be read: {e}"),
+        }
     }
 }
