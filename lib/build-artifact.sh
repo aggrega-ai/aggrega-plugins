@@ -26,14 +26,16 @@
 # builds from this repository's checkout alone, and no aggrega binary is there
 # at build time to ask for the name, so the name is spelled here a second time —
 # and a second statement that agrees today is what hides tomorrow's divergence.
-# No test holds this copy to the compiler's derivation; the refusal
-# below holds it shut: a plugin type or name the flat spelling is not exact for
-# stops the build rather than writing a file the compiler never reads. The
-# condition is narrower than the encoding's own, deliberately: it also refuses a
-# part that begins with a hyphen, which the encoding would carry as itself.
-# Refusing a part that was encodable costs a message; admitting one that was not
-# would cost a file nothing reads. The CLI repository's co-located catalog
-# generator spells the same name with the same refusal, for the same reason.
+# A test in the CLI repository's plugin path package runs plugin_artifact_leaf
+# over every embedded plugin and holds its output to the compiler's derivation.
+# The refusal below holds the rest shut: a plugin type or name the flat spelling
+# is not exact for stops the build rather than writing a file the compiler never
+# reads. The condition is narrower than the encoding's own, deliberately: it also
+# refuses a part that begins with a hyphen, which the encoding would carry as
+# itself. Refusing a part that was encodable costs a message; admitting one that
+# was not would cost a file nothing reads. The CLI repository's co-located
+# catalog generator spells the same name with the same refusal, for the same
+# reason.
 #
 # Two functions:
 #
