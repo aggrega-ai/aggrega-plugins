@@ -1,8 +1,9 @@
 name: Checks
 
 # The checks every push to main or to a release branch, and every pull request
-# into main, runs on a GitHub-hosted runner. A newer push to the same branch or
-# pull request cancels the run it supersedes.
+# into main, runs on a GitHub-hosted runner, and that can also be started by
+# hand on a branch or tag. A newer run on the same branch or pull request cancels
+# the run it supersedes.
 #
 #   guests  builds every guest of this repository with its own build.sh, at the
 #           checked-out commit, with the toolchains the release workflow builds
@@ -17,6 +18,7 @@ on:
     branches: [main, 'release/**']
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions: {}
 
