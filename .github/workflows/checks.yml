@@ -1,9 +1,12 @@
 name: Checks
+# The title of a run started by hand names the repository it reads beside this
+# one. Any other run gets the empty name, for which GitHub shows its own title.
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('Checks: aggrega-abi@{0}', inputs.aggrega-abi || 'main') || '' }}"
 
 # The checks every push to main or to a release branch, and every pull request
-# into main, runs on a GitHub-hosted runner, and that can also be started by
-# hand on a branch or tag. A newer run on the same branch or pull request cancels
-# the run it supersedes.
+# into main, runs on a GitHub-hosted runner; they can also be started by hand on
+# a branch or tag. A newer push to the same branch or pull request cancels the run
+# it supersedes; a run started by hand cancels none and none cancels it.
 #
 #   guests  builds every guest of this repository with its own build.sh, at the
 #           checked-out commit, with the toolchains the release workflow builds
@@ -13,17 +16,28 @@ name: Checks
 #           the host. Each guest takes the plugin development kits from its
 #           language's package registry at the version its own manifest names.
 #           It publishes nothing and writes nothing outside the runner.
+#           aggrega-abi is checked out beside this repository, at main or at the
+#           commit or branch a run started by hand names: a test holds a guest's
+#           copy of the pointer escape vector to aggrega-abi's file. It changes
+#           nothing of what a guest is built from.
 on:
   push:
     branches: [main, 'release/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      aggrega-abi:
+        description: The commit or branch of aggrega-abi whose vector the guest's test reads
+        type: string
+        default: main
 
 permissions: {}
 
+# A run started by hand has a group of its own, so hand runs never cancel or
+# displace one another.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -39,7 +53,16 @@ jobs:
         # checkout carries the history and the tags.
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
+          path: aggrega-plugins
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out aggrega-abi beside it
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: aggrega-ai/aggrega-abi
+          ref: ${{ inputs.aggrega-abi || 'main' }}
+          path: aggrega-abi
           persist-credentials: false
 
       - name: Install Rust for the Rust guests
@@ -51,7 +74,7 @@ jobs:
       - name: Install Go for the Go guests
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
-          go-version-file: moo/go.mod
+          go-version-file: aggrega-plugins/moo/go.mod
           cache: false
 
       - name: Install Node for the TypeScript guest
@@ -61,11 +84,13 @@ jobs:
           package-manager-cache: false
 
       - name: Install extism-js and binaryen for the TypeScript guest
+        working-directory: aggrega-plugins
         run: |
           scripts/publish-plugin.sh install-tools --dir "$RUNNER_TEMP/tools/bin"
           echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
 
       - name: Build every guest
+        working-directory: aggrega-plugins
         env:
           AGGREGA_PLUGIN_WASM_OUT: ${{ runner.temp }}/guests
         run: |
@@ -83,8 +108,20 @@ jobs:
           exit "$status"
 
       - name: Run the Rust guests' unit tests
+        working-directory: aggrega-plugins
         run: |
           set -euo pipefail
           for manifest in */Cargo.toml; do
             (cd "$(dirname "$manifest")" && cargo test --locked)
           done
+
+      - name: Hold the copied vector to aggrega-abi's file
+        # The test passes without comparing when the checkout is missing, so its
+        # own line in the output is what is required: a skip prints between the
+        # test's name and its result.
+        working-directory: aggrega-plugins/litellm-gateway-config
+        run: |
+          set -euo pipefail
+          out="$(cargo test --locked the_copy_equals_the_canonical_vector -- --nocapture 2>&1)"
+          echo "$out"
+          grep -qF 'the_copy_equals_the_canonical_vector ... ok' <<< "$out"
