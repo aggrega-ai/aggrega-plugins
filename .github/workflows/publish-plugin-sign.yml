@@ -214,7 +214,7 @@ jobs:
         # The Rust guests build to wasm32-unknown-unknown and wasm32-wasip1, on
         # the kits' Rust 1.85 floor.
         if: ${{ needs.registry.outputs.rust == 'true' }}
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: '1.85'
           targets: wasm32-unknown-unknown, wasm32-wasip1
